@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pack queue</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1>Pack queue</h1>
+  <nav id="nav" hidden>
+    <button type="button" data-view="queue" aria-current="page">Queue</button>
+    <button type="button" data-view="release" id="navRelease" hidden>Release orders</button>
+    <a class="btn" href="labels.html">Label printer</a>
+  </nav>
+  <div id="who" hidden><span id="whoName"></span><button type="button" id="signOut" class="small">Sign out</button></div>
+</header>
+
+<main>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Sign in -->
+  <section id="signin" class="narrow" hidden>
+    <h2>Sign in</h2>
+    <p>Use your Creative Hut email. Only people on the staff list can get in.</p>
+    <button type="button" class="pri wide" id="google">Sign in with Google</button>
+    <form id="emailForm" class="stack">
+      <label for="email">Or get a sign-in link by email</label>
+      <input id="email" type="email" autocomplete="email" placeholder="name@creative-hut.com" required>
+      <button type="submit" class="wide">Email me a link</button>
+    </form>
+    <p id="signinMsg" class="hint"></p>
+  </section>
+
+  <section id="notStaff" class="narrow" hidden>
+    <h2>You’re signed in, but not on the staff list</h2>
+    <p>Ask Ross or Gerry to add <b id="nsEmail"></b> to the pack queue.</p>
+  </section>
+
+  <!-- Queue -->
+  <section id="queue" hidden>
+    <div id="mine"></div>
+    <h2 class="sec">Ready to pack <span class="count" id="nReady"></span></h2>
+    <div id="ready" class="rows"></div>
+    <h2 class="sec">Being packed <span class="count" id="nClaimed"></span></h2>
+    <div id="claimed" class="rows"></div>
+    <div id="heldWrap" hidden>
+      <h2 class="sec">On hold <span class="count" id="nHeld"></span></h2>
+      <div id="held" class="rows"></div>
+    </div>
+    <h2 class="sec">Packed today <span class="count" id="nPacked"></span></h2>
+    <div id="packed" class="rows"></div>
+    <p class="hint" id="live"></p>
+  </section>
+
+  <!-- Release (managers) -->
+  <section id="release" hidden>
+    <div class="releaseTop">
+      <div>
+        <h2>Release orders</h2>
+        <p class="hint">Drop the Unleashed packing slips for the orders that can go out. Check each address, then release them to the queue.</p>
+      </div>
+      <div id="drop" tabindex="0" role="button" aria-label="Choose packing slip PDFs"><b>Drop packing slips here</b><span>or click to choose. One or many PDFs.</span></div>
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+    </div>
+    <div id="pending"></div>
+    <div class="acts" id="releaseActs" hidden>
+      <button type="button" class="pri" id="releaseBtn">Release</button>
+      <button type="button" id="clearPending">Clear</button>
+    </div>
+  </section>
+</main>
+
+<div id="printFrameHost" aria-hidden="true"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
