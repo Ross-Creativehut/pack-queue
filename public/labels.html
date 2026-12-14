@@ -139,7 +139,7 @@ function extract(items,pageNo){
   const segs=segmentsOf(items);
   const all=segs.map(s=>s.t).join('\n');
   const order=(all.match(/\b(SO-\d{3,})\b/)||[])[1]||'';
-  const L=segs.find(s=>/^deliver(y)?\s*(to|address)\s*:?$/i.test(s.t));
+  const L=segs.find(s=>/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
   if(!L)return{page:pageNo,order,error:'No "Deliver to" address found on this page.'};
   const below=segs.filter(s=>s.y>L.y+3&&s.y<L.y+40&&Math.abs(s.x-L.x)<8);
   let x0,x1,y0;

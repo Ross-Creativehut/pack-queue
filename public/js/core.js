@@ -25,7 +25,7 @@ function extract(items,pageNo){
   const segs=segmentsOf(items);
   const all=segs.map(s=>s.t).join('\n');
   const order=(all.match(/\b(SO-\d{3,})\b/)||[])[1]||'';
-  const L=segs.find(s=>/^deliver(y)?\s*(to|address)\s*:?$/i.test(s.t));
+  const L=segs.find(s=>/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
   if(!L)return{page:pageNo,order,error:'No "Deliver to" address found on this page.'};
   const below=segs.filter(s=>s.y>L.y+3&&s.y<L.y+40&&Math.abs(s.x-L.x)<8);
   let x0,x1,y0;
@@ -129,7 +129,7 @@ function details(items){
   const cm=segs.find(s=>/^comments?:$/i.test(s.t));
   if(!out.notes&&cm){const v=segs.find(s=>Math.abs(s.y-cm.y)<4&&s.x>cm.r);if(v)out.notes=v.t}
   // Product table: find the header row, then map each item below it to the nearest column on its left.
-  const hdr=segs.find(s=>/product code/i.test(s.t));
+  const hdr=segs.find(s=>/(product|item)code/i.test(s.t.replace(/\s+/g,"")));
   if(!hdr)return out;
   const cols=segs.filter(s=>Math.abs(s.y-hdr.y)<4).sort((a,b)=>a.x-b.x).map(s=>{
     const t=s.t.toLowerCase();
