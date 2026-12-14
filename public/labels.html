@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en-IE">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Address label printer</title>
+<meta name="claude:search" content="A shipping label maker: drop in a packing slip PDF and it reads the delivery address, checks it is complete with a valid Irish Eircode, and builds a 4 by 6 inch postage label. Labels can be edited, then downloaded as a PDF or printed to a thermal label printer. Looks like a two-pane tool with a list of orders and a large black-on-white label preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;800&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6470,#9aa4b0);--line:light-dark(#dfe3e8,#2a313a);--panel:light-dark(#f4f6f8,#171d24);--y:#ffd84a;--ok:light-dark(#0b7a3e,#4fd18b);--warn:light-dark(#9a5b00,#ffc35a);--bad:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--y);color:#101418;padding:14px 20px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header h1{font:800 28px/1.05 "Inter Tight",Manrope,sans-serif;margin:0;flex:1}
+header p{margin:0;font-size:15px}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+button,.btn{font:600 15px Manrope,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+button.pri{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,.btn:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,#drop:focus-visible{outline:3px solid #0a5cff;outline-offset:2px}
+#drop{border:2px dashed var(--soft);border-radius:14px;padding:22px 16px;text-align:center;background:var(--panel);cursor:pointer}
+#drop.over{border-color:var(--ink);background:light-dark(#fff6cc,#2a2610)}
+#drop b{display:block;font-size:18px}
+#drop span{color:var(--soft);font-size:14px}
+#list{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+#list li button{width:100%;justify-content:space-between;text-align:left;border:1.5px solid var(--line);padding:10px 12px;min-height:56px;font-weight:400}
+#list li button[aria-current=true]{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--ink)}
+#list .t{display:block;font-weight:700}
+#list .s{display:block;font-size:13px;color:var(--soft)}
+.chip{font:700 13px Manrope;padding:3px 9px;border-radius:99px;white-space:nowrap;border:1.5px solid currentColor}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.side h2,.work h2{font:700 15px Manrope;margin:22px 0 8px}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:1060px){.work{grid-template-columns:minmax(0,1fr)}}
+.prev{background:var(--panel);border-radius:14px;padding:18px;display:flex;justify-content:center}
+.prev canvas{width:100%;max-width:400px;aspect-ratio:2/3;background:#fff;box-shadow:0 1px 3px #0003,0 8px 24px #0002;border-radius:4px}
+label{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+input,textarea,select{width:100%;font:16px Manrope,sans-serif;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:190px;line-height:1.5;resize:vertical}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.hint{font-size:13px;color:var(--soft);margin:4px 0 0}
+#checks{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+#checks li{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:8px 12px;border-radius:10px;background:var(--panel)}
+#checks li i{font-style:normal;font-weight:800;width:18px;flex:none;text-align:center}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+#status{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+#status strong{font:800 26px/1.1 "Inter Tight",Manrope,sans-serif}
+#msg{min-height:22px;font-size:14px;margin-top:10px}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+.empty{color:var(--soft);font-size:15px;padding:12px 0}
+.toggle{display:flex;gap:10px;align-items:center;font-weight:400;margin-top:12px}
+.toggle input{width:22px;height:22px}
+#printArea{display:none}
+@media print{@page{size:4in 6in;margin:0}body>*:not(#printArea){display:none!important}#printArea{display:block}#printArea img{display:block;width:4in;height:6in;page-break-after:always;break-after:page}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>Address label printer</h1><p>Packing slip in, 4×6 postage label out.</p></header>
+<main>
+<section class="side">
+<div id="drop" tabindex="0" role="button" aria-label="Choose packing slip PDFs"><b>Drop packing slips here</b><span>or click to choose. Unleashed PDFs, one or many.</span></div>
+<input type="file" id="file" accept="application/pdf,.pdf" multiple hidden>
+<h2>Orders</h2>
+<ul id="list"></ul>
+<p class="empty" id="none">No labels yet. Upload a packing slip, or <button type="button" id="blank" style="min-height:36px;padding:0 10px">start a blank label</button></p>
+<div class="acts"><button type="button" id="allPdf" disabled>Download all as one PDF</button><button type="button" id="allPrint" hidden disabled>Print all</button><button type="button" id="clear" disabled>Clear list</button></div>
+<details><summary>Label settings</summary>
+<label for="sender">Sender line</label><input id="sender">
+<label class="toggle"><input type="checkbox" id="showOrder"> Print the order number on the label</label>
+<p class="hint">Settings are remembered in this browser.</p>
+</details>
+<details><summary>Printing on the Munbyn</summary>
+<p>Open the downloaded PDF and print it to the Munbyn with paper size 4×6 in (100×150 mm) and scale set to 100% or Actual size, not Fit. Each label is one page.</p>
+<p id="printNote" class="hint"></p>
+</details>
+</section>
+<section>
+<div class="work" id="work" hidden>
+<div class="prev"><canvas id="cv" width="1200" height="1800" aria-label="Label preview"></canvas></div>
+<div>
+<div id="status"></div>
+<ul id="checks"></ul>
+<label for="lines">Delivery address, one line per row</label>
+<textarea id="lines" spellcheck="false"></textarea>
+<div class="row">
+<div><label for="eir">Eircode / postcode</label><input id="eir" autocomplete="off" spellcheck="false"></div>
+<div><label for="country">Country</label><input id="country" list="countries"></div>
+</div>
+<p class="hint">Ireland isn't printed on the label; any other country is. Check an Eircode at <a href="https://finder.eircode.ie/" target="_blank" rel="noopener">finder.eircode.ie</a>.</p>
+<div class="acts"><button type="button" class="pri" id="pdf">Download label PDF</button><button type="button" class="pri" id="print" hidden>Print label</button><button type="button" id="copy">Copy address</button><button type="button" id="del">Remove</button></div>
+<div id="msg" role="status"></div>
+</div>
+</div>
+<div id="welcome" class="prev" style="flex-direction:column;align-items:center;text-align:center;padding:40px 20px">
+<canvas id="cv0" width="1200" height="1800" aria-label="Sample label"></canvas>
+<p class="hint" style="margin-top:14px">Sample label. Upload a packing slip to make your own.</p>
+</div>
+</section>
+</main>
+<datalist id="countries"><option>Ireland</option><option>Northern Ireland</option><option>United Kingdom</option><option>France</option><option>Germany</option><option>Spain</option><option>Netherlands</option><option>Belgium</option><option>United States</option></datalist>
+<div id="printArea"></div>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script>
+{
+const LOGO='data:image/png;base64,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';
+const KEYS=Object.fromEntries('A92:Ardee/Drogheda/Laytown|Y14:Arklow|A84:Ashbourne|H65:Athenry|N37:Athlone|R14:Athy|K32:Balbriggan|F26:Ballina|H53:Ballinasloe|P31:Ballincollig|F31:Ballinrobe|A75:Ballybay/Castleblayney|A41:Ballyboughal|F35:Ballyhaunis|F56:Ballymote|P72:Bandon|P75:Bantry|H14:Belturbet|R42:Birr|A94:Blackrock/Booterstown/Monkstown|F52:Boyle|A98:Bray|V23:Caherciveen|E21:Cahir|R93:Carlow|A81:Carrickmacross|N41:Carrick-on-Shannon|E32:Carrick-on-Suir|P43:Carrigaline|E25:Cashel|F23:Castlebar|F45:Castlerea|H12:Cavan|P56:Charleville|F12:Claremorris|H71:Clifden|P85:Clonakilty|H23:Clones|E91:Clonmel|P24:Cobh|H16:Cootehill|T12:Cork|T23:Cork|P14:Crookstown|P32:Donoughmore|P47:Dunmanway|T56:Watergrasshill|T34:Whitechurch|R56:Curragh|A63:Delgany/Greystones/Kilcoole/Newcastle/Newtownmountkennedy|F94:Donegal|D01:Dublin 1|D02:Dublin 2|D03:Dublin 3|D04:Dublin 4|D05:Dublin 5|D06:Dublin 6|D6W:Dublin 6W|D07:Dublin 7|D08:Dublin 8|D09:Dublin 9|D10:Dublin 10|D11:Dublin 11|D12:Dublin 12|D13:Dublin 13|D14:Dublin 14|D15:Dublin 15|D16:Dublin 16|D17:Dublin 17|D18:Dublin 18|D20:Dublin 20|D22:Dublin 22|D24:Dublin 24|A86:Dunboyne|A91:Dundalk|X35:Dungarvan|A85:Dunshaughlin/Ratoath|R45:Edenderry|A83:Enfield/Summerhill|V95:Ennis|Y21:Enniscorthy|P61:Fermoy|H91:Galway|A42:Garristown|A96:Glenageary|Y25:Gorey|A82:Kells/Kingscourt/Virginia|R51:Kildare|R95:Kilkenny|V93:Killarney|X42:Kilmacthomas|V35:Kilmallock|V15:Kilrush|P17:Kinsale|V94:Limerick|F92:Letterkenny|F93:Lifford|V31:Listowel|T45:Little Island|N39:Longford|H62:Loughrea|K78:Lucan|K45:Lusk|P12:Macroom|K36:Malahide|P51:Mallow|W23:Maynooth|P25:Midleton|P67:Mitchelstown|H18:Monaghan|W34:Monasterevin|R21:Muine Bheag|N91:Mullingar|W91:Naas|C15:Navan|E45:Nenagh|Y34:New Ross|W12:Newbridge|V42:Newcastle West|A45:Oldtown|R32:Portlaoise|A67:Rathnew/Wicklow|F42:Roscommon|E53:Roscrea|K56:Rush|V14:Shannon|K34:Skerries|P81:Skibbereen|F91:Sligo|K67:Swords|E41:Thurles|E34:Tipperary|V92:Tralee|H54:Tuam|R35:Tullamore|X91:Waterford|F28:Westport|Y35:Wexford|P36:Youghal'.split('|').map(s=>s.split(':')));
+const COUNTIES=['Carlow','Cavan','Clare','Cork','Donegal','Dublin','Galway','Kerry','Kildare','Kilkenny','Laois','Leitrim','Limerick','Longford','Louth','Mayo','Meath','Monaghan','Offaly','Roscommon','Sligo','Tipperary','Waterford','Westmeath','Wexford','Wicklow'];
+const COUNTRIES=['ireland','republic of ireland','eire','éire','northern ireland','united kingdom','uk','great britain','england','scotland','wales','france','germany','spain','portugal','italy','netherlands','belgium','luxembourg','austria','denmark','sweden','norway','finland','poland','switzerland','united states','usa','canada','australia','new zealand'];
+const EIR=/\b(D6W|[ACDEFHKNPRTVWXY]\d{2})\s*([0-9ACDEFHKNPRTVWXY]{4})\b/i;
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem('alp.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('alp.'+k,JSON.stringify(v))}catch(e){}}};
+const cfg={sender:store.get('sender','Creative Hut, Unit 50 Finglas Bus Ctr., D11PR6E'),showOrder:store.get('showOrder',true)};
+let labels=[],cur=null,seq=0,dl=null;
+const inFrame=(()=>{try{return window.self!==window.top}catch(e){return true}})();
+const logo=new Image();logo.src=LOGO;
+
+const fmtEir=s=>{const t=(s||'').toUpperCase().replace(/[^0-9A-Z]/g,'');return t.length===7?t.slice(0,3)+' '+t.slice(3):(s||'').trim().toUpperCase()};
+const isIE=c=>!c||/^(ireland|republic of ireland|eire|éire|ie)$/i.test(c.trim());
+
+/* ---------- packing slip parsing ---------- */
+function segmentsOf(items){
+  items.sort((a,b)=>a.y-b.y||a.x-b.x);
+  const lines=[];
+  for(const it of items){const l=lines.find(l=>Math.abs(l.y-it.y)<3);if(l)l.items.push(it);else lines.push({y:it.y,items:[it]})}
+  const segs=[];
+  for(const l of lines){l.items.sort((a,b)=>a.x-b.x);let s=null;
+    for(const it of l.items){if(s&&it.x-(s.r)<12){s.t+=(it.x-s.r>1.5?' ':'')+it.s;s.r=Math.max(s.r,it.x+it.w)}else{s={t:it.s,x:it.x,r:it.x+it.w,y:l.y};segs.push(s)}}}
+  segs.forEach(s=>s.t=s.t.replace(/\s+/g,' ').trim());
+  return segs;
+}
+function extract(items,pageNo){
+  const segs=segmentsOf(items);
+  const all=segs.map(s=>s.t).join('\n');
+  const order=(all.match(/\b(SO-\d{3,})\b/)||[])[1]||'';
+  const L=segs.find(s=>/^deliver(y)?\s*(to|address)\s*:?$/i.test(s.t));
+  if(!L)return{page:pageNo,order,error:'No "Deliver to" address found on this page.'};
+  const below=segs.filter(s=>s.y>L.y+3&&s.y<L.y+40&&Math.abs(s.x-L.x)<8);
+  let x0,x1,y0;
+  if(below.length){x0=L.x-8;const nb=segs.filter(s=>Math.abs(s.y-L.y)<4&&s.x>L.r+10).map(s=>s.x);x1=nb.length?Math.min(...nb)-5:L.x+320;y0=L.y+3}
+  else{x0=L.r+2;x1=1e4;y0=L.y-25}
+  const stopRe=/^(notes?|order date|order number|customer code|reference number|ln|product code|comments?:?|received date)/i;
+  let region=segs.filter(s=>s.x>=x0&&s.x<x1&&s.y>y0).sort((a,b)=>a.y-b.y||a.x-b.x);
+  const out=[];let lastY=null;
+  for(const s of region){
+    if(stopRe.test(s.t)&&s.y>L.y+3)break;
+    if(lastY!=null&&s.y-lastY>45)break;
+    if(out.length&&Math.abs(out[out.length-1].y-s.y)<3)out[out.length-1].t+=' '+s.t;else out.push({y:s.y,t:s.t});
+    lastY=s.y; if(out.length>12)break;
+  }
+  return{page:pageNo,order,...cleanup(out.map(o=>o.t))};
+}
+function cleanup(raw){
+  let lines=[],eircode='',country='',attn='';
+  for(let t of raw){
+    const m=t.match(EIR);
+    if(m&&!eircode){eircode=fmtEir(m[1]+m[2]);t=t.replace(m[0],' ')}
+    t=t.replace(/\s+/g,' ').replace(/^[,\s]+|[,\s]+$/g,'');
+    if(!t)continue;
+    const a=t.match(/^(attn|attention|fao|c\/o)\s*[:.]?\s*(.+)$/i);
+    if(a){attn=a[2];continue}
+    lines.push(t);
+  }
+  if(lines.length&&COUNTRIES.includes(lines[lines.length-1].toLowerCase()))country=lines.pop();
+  if(attn)lines.unshift(attn);
+  const seen=new Set();
+  lines=lines.filter((t,i)=>{const k=t.toLowerCase();if(seen.has(k))return false;seen.add(k);
+    const p=lines[i-1];if(p&&!/\s/.test(t)&&new RegExp('^'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s+\\d','i').test(p))return false;return true});
+  return{lines,eircode,country:country||'Ireland'};
+}
+async function parsePdf(file){
+  if(!window.pdfjsLib)throw new Error('The PDF reader did not load. Check your connection and reload.');
+  const pdf=await pdfjsLib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;
+  const res=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const page=await pdf.getPage(p),vp=page.getViewport({scale:1}),tc=await page.getTextContent();
+    const items=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str,x:i.transform[4],y:vp.height-i.transform[5],w:i.width}));
+    if(!items.length){res.push({page:p,error:'This page has no readable text (is it a scan?).'});continue}
+    res.push(extract(items,p));
+  }
+  return res;
+}
+
+/* ---------- checks ---------- */
+function check(l){
+  const c=[],ie=isIE(l.country),lines=l.lines.filter(Boolean),txt=lines.join(' ').toLowerCase();
+  if(!lines.length)c.push(['bad','No name or address lines.']);
+  else if(lines.length<3)c.push(['bad','Address looks short. It needs a name, a street or building, and a town.']);
+  if(ie){
+    const e=(l.eircode||'').toUpperCase().replace(/\s/g,'');
+    if(!e)c.push(['bad','No Eircode. Look it up on finder.eircode.ie and add it.']);
+    else if(!/^(D6W|[ACDEFHKNPRTVWXY]\d{2})[0-9ACDEFHKNPRTVWXY]{4}$/.test(e))c.push(['bad','"'+l.eircode+'" isn’t a valid Eircode format (3 + 4 characters, e.g. D11 PR6E).']);
+    else if(!KEYS[e.slice(0,3)])c.push(['bad','Routing key '+e.slice(0,3)+' doesn’t exist. Check the Eircode.']);
+    else{
+      const towns=KEYS[e.slice(0,3)].split('/');
+      const hit=towns.some(t=>txt.includes(t.toLowerCase().replace(/ \d+w?$/,'')));
+      c.push(['ok','Eircode '+fmtEir(e)+' is valid ('+towns.join(' / ')+' area)'+(hit?'.':'. The address doesn’t name that town, which is normal for rural addresses. Worth a glance.')]);
+    }
+    const county=COUNTIES.find(n=>new RegExp('\\b'+n+'\\b','i').test(txt));
+    if(county)c.push(['ok','County or city found: '+county+'.']);
+    else c.push(['warn','No county in the address. Adding one (e.g. Co. Meath) helps the sorting office.']);
+  }else{
+    if(!l.eircode&&!/\d/.test(lines.slice(1).join(' ')))c.push(['warn','No postcode for '+l.country+'.']);
+    c.push(['ok','Country '+l.country+' will be printed on the label.']);
+  }
+  if(lines.some(t=>t.length>34))c.push(['warn','A long line will print smaller or wrap. Consider splitting it.']);
+  if(lines.length>=3&&!c.some(x=>x[0]==='bad'))c.unshift(['ok','Name and '+(lines.length-1)+' address lines present.']);
+  const lvl=c.some(x=>x[0]==='bad')?'bad':c.some(x=>x[0]==='warn')?'warn':'ok';
+  return{lvl,c};
+}
+const LV={ok:['Ready to print','✓'],warn:['Check before printing','!'],bad:['Needs fixing','×']};
+
+/* ---------- label drawing (300 dpi, 4x6 in) ---------- */
+function wrap(ctx,t,w){const words=t.split(' '),out=[];let s='';for(const wd of words){const n=s?s+' '+wd:wd;if(ctx.measureText(n).width>w&&s){out.push(s);s=wd}else s=n}if(s)out.push(s);return out}
+function draw(cv,l){
+  const ctx=cv.getContext('2d'),W=1200,H=1800,M=120,MW=W-2*M;
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);ctx.fillStyle='#000';ctx.textBaseline='alphabetic';
+  ctx.font='400 50px "Inter Tight",Arial,sans-serif';ctx.fillText('Delivery Address',M,172);
+  const body=l.lines.filter(Boolean).slice();
+  if(l.eircode)body.push(fmtEir(l.eircode));
+  if(!isIE(l.country))body.push(l.country.toUpperCase());
+  const top=230,bottom=cfg.showOrder&&l.order?1390:1440;
+  let size=96,rows;
+  for(;size>=44;size-=2){ctx.font='800 '+size+'px "Inter Tight","Arial Black",Arial,sans-serif';
+    rows=body.flatMap(t=>wrap(ctx,t,MW));
+    if(rows.every(r=>ctx.measureText(r).width<=MW)&&rows.length*size*1.42<=bottom-top)break}
+  let y=top+size*1.05;
+  for(const r of rows){ctx.fillText(r,M,y,MW);y+=size*1.42}
+  if(cfg.showOrder&&l.order){ctx.font='400 40px "Inter Tight",Arial,sans-serif';ctx.fillText('Order '+l.order,M,1470)}
+  ctx.font='400 44px "Inter Tight",Arial,sans-serif';ctx.fillText('Sender:',M,1572);
+  let fs=44;ctx.font='400 '+fs+'px "Inter Tight",Arial,sans-serif';
+  while(ctx.measureText(cfg.sender).width>740&&fs>26){fs-=2;ctx.font='400 '+fs+'px "Inter Tight",Arial,sans-serif'}
+  ctx.fillText(cfg.sender,M,1630);
+  if(logo.complete&&logo.naturalWidth)ctx.drawImage(logo,880,1543,161,117);
+}
+const SAMPLE={lines:['Paul Walsh','Beneavin De La Salle','Beneavin Road','Ballygall','Dublin 11'],eircode:'D11 NH7E',country:'Ireland',order:'SO-00001506'};
+
+/* ---------- UI ---------- */
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderList(){
+  $('list').innerHTML=labels.map(l=>{const k=l.error?{lvl:'bad'}:check(l);const nm=l.error?l.file:(l.lines[0]||'Untitled');
+    return '<li><button type="button" data-id="'+l.id+'" aria-current="'+(l.id===cur)+'"><span><span class="t">'+esc(nm)+'</span><span class="s">'+esc([l.order,l.error?'':(l.lines[1]||''),l.pages>1?'page '+l.page:''].filter(Boolean).join(' · ')||l.file||'')+'</span></span><span class="chip '+k.lvl+'">'+(l.error?'No address':LV[k.lvl][1])+'</span></button></li>'}).join('');
+  const good=labels.filter(l=>!l.error);
+  $('none').hidden=labels.length>0;$('allPdf').disabled=!good.length;$('allPrint').disabled=!good.length;$('clear').disabled=!labels.length;
+  $('allPdf').textContent=good.length>1?'Download all '+good.length+' as one PDF':'Download all as one PDF';
+}
+function show(){
+  const l=labels.find(x=>x.id===cur);
+  $('work').hidden=!l;$('welcome').hidden=!!l;
+  if(!l)return;
+  if(l.error){$('status').innerHTML='<strong class="bad">Couldn’t read this one</strong>';$('checks').innerHTML='<li><i class="bad">×</i><span>'+esc(l.error)+' Type the address below instead.</span></li>';l.error=null;l.lines=[];l.eircode='';l.country='Ireland'}
+  $('lines').value=l.lines.join('\n');$('eir').value=l.eircode;$('country').value=l.country;
+  refresh();
+}
+function refresh(){
+  const l=labels.find(x=>x.id===cur);if(!l)return;
+  const k=check(l);
+  $('status').innerHTML='<strong class="'+k.lvl+'">'+LV[k.lvl][0]+'</strong>'+(l.order?'<span class="hint">'+esc(l.order)+(l.file?' · '+esc(l.file):'')+'</span>':'');
+  $('checks').innerHTML=k.c.map(([v,t])=>'<li><i class="'+v+'">'+LV[v][1]+'</i><span>'+esc(t)+'</span></li>').join('');
+  draw($('cv'),l);renderList();
+}
+function add(objs){for(const o of objs)labels.push({id:++seq,...o});if(objs.length&&cur==null||objs.length)cur=labels[labels.length-objs.length].id;renderList();show()}
+async function handle(files){
+  const pdfs=[...files].filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));
+  if(!pdfs.length){say('Those weren’t PDF files.');return}
+  say('Reading '+pdfs.length+' file'+(pdfs.length>1?'s':'')+'…');
+  const got=[];
+  for(const f of pdfs){try{const r=await parsePdf(f);r.forEach(x=>{x.file=f.name;x.pages=r.length;if(x.error){x.lines=[];x.eircode='';x.country='Ireland'}});got.push(...r)}catch(e){got.push({file:f.name,error:e.message||'Couldn’t open this PDF.',lines:[],eircode:'',country:'Ireland'})}}
+  add(got);say('Read '+got.length+' label'+(got.length>1?'s':'')+'.');
+}
+function say(t){$('msg').textContent=t}
+
+async function makePdf(list){
+  if(!window.jspdf)throw new Error('The PDF maker did not load. Reload the page.');
+  const doc=new jspdf.jsPDF({unit:'in',format:[4,6],orientation:'portrait',compress:true});
+  const cv=document.createElement('canvas');cv.width=1200;cv.height=1800;
+  list.forEach((l,i)=>{if(i)doc.addPage([4,6],'portrait');draw(cv,l);doc.addImage(cv.toDataURL('image/png'),'PNG',0,0,4,6,undefined,'FAST')});
+  return doc.output('blob');
+}
+async function save(list,name){
+  try{
+    const blob=await makePdf(list);
+    if(dl){await dl.save({filename:name,data:blob});say('Saved '+name+'.')}
+    else if(!inFrame){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);say('Saved '+name+'.')}
+    else say('Downloads aren’t available in this view. Open the page in claude.ai in a browser.');
+  }catch(e){say(e&&e.code==='declined'?'Download cancelled.':'Couldn’t save: '+(e.message||e.code||e))}
+}
+function doPrint(list){
+  const cv=document.createElement('canvas');cv.width=1200;cv.height=1800;
+  $('printArea').innerHTML=list.map(l=>{draw(cv,l);return '<img alt="" src="'+cv.toDataURL('image/png')+'">'}).join('');
+  setTimeout(()=>window.print(),50);
+}
+const fname=l=>'Label '+(l.order||(l.lines[0]||'address').replace(/[^\w -]/g,'').slice(0,40))+'.pdf';
+const okList=()=>labels.filter(l=>!l.error&&l.lines.length);
+
+$('drop').onclick=()=>$('file').click();
+$('drop').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+$('file').onchange=e=>{handle(e.target.files);e.target.value=''};
+['dragenter','dragover'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>$('drop').addEventListener(t,e=>{e.preventDefault();$('drop').classList.remove('over')}));
+$('drop').addEventListener('drop',e=>handle(e.dataTransfer.files));
+document.addEventListener('dragover',e=>e.preventDefault());document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length&&!e.target.closest('#drop'))handle(e.dataTransfer.files)});
+$('list').onclick=e=>{const b=e.target.closest('button[data-id]');if(!b)return;cur=+b.dataset.id;show();say('')};
+$('blank').onclick=()=>add([{lines:[],eircode:'',country:'Ireland',order:'',file:''}]);
+$('lines').oninput=()=>{const l=labels.find(x=>x.id===cur);l.lines=$('lines').value.split('\n').map(s=>s.trim()).filter(Boolean);refresh()};
+$('eir').oninput=()=>{const l=labels.find(x=>x.id===cur);l.eircode=$('eir').value.trim();refresh()};
+$('eir').onblur=()=>{const l=labels.find(x=>x.id===cur);if(!l)return;if(isIE(l.country)){l.eircode=fmtEir(l.eircode);$('eir').value=l.eircode}refresh()};
+$('country').oninput=()=>{const l=labels.find(x=>x.id===cur);l.country=$('country').value.trim()||'Ireland';refresh()};
+$('pdf').onclick=()=>{const l=labels.find(x=>x.id===cur);if(l)save([l],fname(l))};
+$('print').onclick=()=>{const l=labels.find(x=>x.id===cur);if(l)doPrint([l])};
+$('allPdf').onclick=()=>{const L=okList();if(L.length)save(L,L.length===1?fname(L[0]):'Labels '+new Date().toLocaleDateString('en-IE').replace(/\//g,'-')+'.pdf')};
+$('allPrint').onclick=()=>{const L=okList();if(L.length)doPrint(L)};
+$('copy').onclick=async()=>{const l=labels.find(x=>x.id===cur);const t=[...l.lines,fmtEir(l.eircode),isIE(l.country)?'':l.country].filter(Boolean).join('\n');try{await navigator.clipboard.writeText(t);say('Address copied.')}catch(e){say('Copy was blocked. Select the text in the box instead.')}};
+$('del').onclick=()=>{labels=labels.filter(x=>x.id!==cur);cur=labels.length?labels[labels.length-1].id:null;renderList();show();say('')};
+$('clear').onclick=()=>{labels=[];cur=null;renderList();show();say('')};
+$('sender').value=cfg.sender;$('showOrder').checked=cfg.showOrder;
+$('sender').oninput=()=>{cfg.sender=$('sender').value;store.set('sender',cfg.sender);redraw()};
+$('showOrder').onchange=()=>{cfg.showOrder=$('showOrder').checked;store.set('showOrder',cfg.showOrder);redraw()};
+function redraw(){draw($('cv0'),SAMPLE);if(cur!=null)refresh()}
+if(!inFrame){$('print').hidden=false;$('allPrint').hidden=false;$('printNote').textContent='Print label opens your browser’s print dialog: pick the Munbyn there with the same settings.'}
+else $('printNote').textContent='Direct printing is blocked inside Claude, so download the PDF and print it. The offline copy of this page can print straight to the Munbyn.';
+if(window.pdfjsLib&&window.pdfjsWorker)pdfjsLib.GlobalWorkerOptions.workerSrc='';
+logo.onload=redraw;redraw();
+if(document.fonts)document.fonts.load('800 40px "Inter Tight"').then(redraw,()=>{});
+renderList();show();
+if(inFrame&&window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+window.__alp={extract,parsePdf,check,labels:()=>labels};
+}
+</script>
+</body>
+</html>

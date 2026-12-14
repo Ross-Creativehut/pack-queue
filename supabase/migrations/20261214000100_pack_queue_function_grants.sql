@@ -1,0 +1,3 @@
+-- Only signed-in users may call the queue functions; each one also checks the staff list.
+revoke execute on function public.me(), public.release_order(text, text, text[], text, text, jsonb, text), public.claim_order(text), public.record_print(text), public.hand_back(text), public.mark_packed(text, text, boolean), public.set_hold(text, boolean) from public, anon;
+grant execute on function public.me(), public.release_order(text, text, text[], text, text, jsonb, text), public.claim_order(text), public.record_print(text), public.hand_back(text), public.mark_packed(text, text, boolean), public.set_hold(text, boolean) to authenticated;
