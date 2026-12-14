@@ -25,15 +25,18 @@ function extract(items,pageNo){
   const segs=segmentsOf(items);
   const all=segs.map(s=>s.t).join('\n');
   const order=(all.match(/\b(SO-\d{3,})\b/)||[])[1]||'';
-  const L=segs.find(s=>/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
+  const LRE=/^(deliver(?:y)?\s*(?:to|address)|ship(?:ping)?\s*(?:to|address))\s*:?\s*(.*)$/i;
+  const L=segs.find(s=>LRE.test(s.t)||/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
+  // Some layouts put the first address line on the same line as the label ("Deliver To: Beneavin De La Salle").
+  const lead=L?((L.t.match(LRE)||[])[2]||'').trim():'';
   if(!L)return{page:pageNo,order,error:'No "Deliver to" address found on this page.'};
   const below=segs.filter(s=>s.y>L.y+3&&s.y<L.y+40&&Math.abs(s.x-L.x)<8);
   let x0,x1,y0;
   if(below.length){x0=L.x-8;const nb=segs.filter(s=>Math.abs(s.y-L.y)<4&&s.x>L.r+10).map(s=>s.x);x1=nb.length?Math.min(...nb)-5:L.x+320;y0=L.y+3}
-  else{x0=L.r+2;x1=1e4;y0=L.y-25}
+  else{x0=lead?L.x+(L.r-L.x)*(L.t.length-lead.length)/L.t.length-4:L.r+2;x1=1e4;y0=lead?L.y+3:L.y-25}
   const stopRe=/^(notes?|order date|order number|customer code|reference number|ln|product code|comments?:?|received date)/i;
   let region=segs.filter(s=>s.x>=x0&&s.x<x1&&s.y>y0).sort((a,b)=>a.y-b.y||a.x-b.x);
-  const out=[];let lastY=null;
+  const out=lead?[{y:L.y,t:lead}]:[];let lastY=lead?L.y:null;
   for(const s of region){
     if(stopRe.test(s.t)&&s.y>L.y+3)break;
     if(lastY!=null&&s.y-lastY>45)break;
@@ -131,9 +134,15 @@ function details(items){
   // Product table: find the header row, then map each item below it to the nearest column on its left.
   const hdr=segs.find(s=>/(product|item)code/i.test(s.t.replace(/\s+/g,"")));
   if(!hdr)return out;
-  const cols=segs.filter(s=>Math.abs(s.y-hdr.y)<4).sort((a,b)=>a.x-b.x).map(s=>{
-    const t=s.t.toLowerCase();
-    return{x:s.x,k:/^(#|ln|line)( |$)/.test(t)?'ln':/code/.test(t)?'code':/desc/.test(t)?'desc':/qty|quantity/.test(t)?'qty':'other'}});
+  // Build columns from the header words, so "Ln Product Code Product Description" splits even when the words sit close together.
+  const hw=items.filter(i=>Math.abs(i.y-hdr.y)<4).sort((a,b)=>a.x-b.x).flatMap(i=>{const parts=i.s.trim().split(/\s+/);let x=i.x;const per=i.w/Math.max(1,i.s.length);return parts.map(p=>{const o={s:p,x};x+=(p.length+1)*per;return o})});
+  const PAT=[['code',/^(product|item|stock)\s*code$/i],['desc',/^(product\s*|item\s*)?description$/i],['qty',/^(qty|quantity)(\s*ordered)?$/i],['ln',/^(ln|#|line)$/i]];
+  const cols=[];
+  for(let i=0;i<hw.length;){
+    let hit=null;
+    for(let n=3;n>=1&&!hit;n--){if(i+n>hw.length)continue;const t=hw.slice(i,i+n).map(w=>w.s).join(' ');for(const [k,re] of PAT)if(re.test(t)){hit={k,n};break}}
+    cols.push({x:hw[i].x,k:hit?hit.k:'other'});i+=hit?hit.n:1;
+  }
   const rowsY=[];
   for(const it of items.filter(i=>i.y>hdr.y+4).sort((a,b)=>a.y-b.y||a.x-b.x)){
     let r=rowsY.find(r=>Math.abs(r.y-it.y)<3);if(!r){r={y:it.y,items:[]};rowsY.push(r)}r.items.push(it)}

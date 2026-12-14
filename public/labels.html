@@ -139,15 +139,18 @@ function extract(items,pageNo){
   const segs=segmentsOf(items);
   const all=segs.map(s=>s.t).join('\n');
   const order=(all.match(/\b(SO-\d{3,})\b/)||[])[1]||'';
-  const L=segs.find(s=>/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
+  const LRE=/^(deliver(?:y)?\s*(?:to|address)|ship(?:ping)?\s*(?:to|address))\s*:?\s*(.*)$/i;
+  const L=segs.find(s=>LRE.test(s.t)||/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
+  // Some layouts put the first address line on the same line as the label ("Deliver To: Beneavin De La Salle").
+  const lead=L?((L.t.match(LRE)||[])[2]||'').trim():'';
   if(!L)return{page:pageNo,order,error:'No "Deliver to" address found on this page.'};
   const below=segs.filter(s=>s.y>L.y+3&&s.y<L.y+40&&Math.abs(s.x-L.x)<8);
   let x0,x1,y0;
   if(below.length){x0=L.x-8;const nb=segs.filter(s=>Math.abs(s.y-L.y)<4&&s.x>L.r+10).map(s=>s.x);x1=nb.length?Math.min(...nb)-5:L.x+320;y0=L.y+3}
-  else{x0=L.r+2;x1=1e4;y0=L.y-25}
+  else{x0=lead?L.x+(L.r-L.x)*(L.t.length-lead.length)/L.t.length-4:L.r+2;x1=1e4;y0=lead?L.y+3:L.y-25}
   const stopRe=/^(notes?|order date|order number|customer code|reference number|ln|product code|comments?:?|received date)/i;
   let region=segs.filter(s=>s.x>=x0&&s.x<x1&&s.y>y0).sort((a,b)=>a.y-b.y||a.x-b.x);
-  const out=[];let lastY=null;
+  const out=lead?[{y:L.y,t:lead}]:[];let lastY=lead?L.y:null;
   for(const s of region){
     if(stopRe.test(s.t)&&s.y>L.y+3)break;
     if(lastY!=null&&s.y-lastY>45)break;
