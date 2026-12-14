@@ -11,3 +11,7 @@ Warehouse pack queue for Creative Hut: managers release orders, staff claim, pri
 Supabase project: `pack-queue` (ref `xnlbdmydtkglmkmobmzn`) in the free organisation CH Warehouse Ops, eu-west-1. Both migrations and the staff list are applied. A pg_cron job returns claims left for 2 hours to the queue every 15 minutes.
 
 Netlify environment variables (set in the Netlify dashboard, never committed): `CHAT_WEBHOOK_URL` (optional), and later `UNLEASHED_API_ID`, `UNLEASHED_API_KEY`.
+
+## Hosting on Vercel
+
+The repo is linked to the Vercel project `pack-queue`; every push to `main` deploys. `vercel.json` serves `public/` and runs `api/keep-alive.js` once a day at 06:00 UTC so the free Supabase project never pauses. The Netlify files are kept in case hosting moves there later.
