@@ -1,6 +1,6 @@
 # Pack queue
 
-Warehouse pack queue for Creative Hut: managers release orders, staff claim, print the 4x6 label and packing list, scan the An Post label and mark packed. Plan: https://claude.ai/artifact/NUpuL1jVZa9LxSFm1tG3pj
+Warehouse pack queue for Creative Hut: managers release orders, staff claim, print a 4x6 packing list plus one address label per parcel on the label printer, scan the An Post label and mark packed. Plan: https://claude.ai/artifact/NUpuL1jVZa9LxSFm1tG3pj
 
 - `public/config.js`: public Supabase URL and publishable key.
 - `public/labels.html`: the current address label printer (unchanged).
