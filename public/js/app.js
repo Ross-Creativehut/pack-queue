@@ -25,7 +25,10 @@ const clock=t=>t?new Date(t).toLocaleTimeString('en-IE',{hour:'2-digit',minute:'
 const town=o=>{const a=o.address_lines||[];return a.length>1?a[a.length-1]:''};
 const itemCount=o=>{const r=o.lines||[];const q=r.reduce((n,x)=>n+(x.qty||0),0);return r.length?r.length+' line'+(r.length>1?'s':'')+(q?' · '+(+q.toFixed(2))+' items':''):'No items listed'};
 const startOfToday=()=>{const d=new Date();d.setHours(0,0,0,0);return d.toISOString()};
-const labelOf=o=>({lines:o.address_lines||[],eircode:o.eircode||'',country:o.country||'Ireland',order:o.order_number});
+const labelOf=(o,i,n)=>({lines:o.address_lines||[],eircode:o.eircode||'',country:o.country||'Ireland',order:o.order_number,parcel:i||1,parcels:n||1});
+// How many address labels (one per parcel) each order needs. Remembered while the page is open.
+const labelCount={};
+const countOf=n=>Math.max(1,Math.min(20,parseInt(labelCount[n],10)||1));
 
 /* An Post tracking numbers follow UPU S10: 2 letters, 8 digits, a check digit, 2 letters (e.g. LF013240044IE). */
 function trackingCheck(raw){
@@ -103,6 +106,7 @@ function render(){
   $('ulWrap').hidden=!toEnter.length;$('nUl').textContent=toEnter.length;
   $('ul').innerHTML=toEnter.map(ulCard).join('');
   const focused=document.activeElement&&document.activeElement.dataset.scan;
+  const focusedCount=document.activeElement&&document.activeElement.dataset.count;
   $('mine').innerHTML=mine.map(card).join('');
   $('nReady').textContent=ready.length;$('nClaimed').textContent=others.length;$('nHeld').textContent=held.length;$('nPacked').textContent=packed.length;
   $('ready').innerHTML=ready.length?ready.map(o=>row(o,'<button type="button" class="pri" data-act="claim" data-o="'+esc(o.order_number)+'">Pack this</button>'+(me.can_release?'<button type="button" class="quiet small" data-act="hold" data-o="'+esc(o.order_number)+'">Hold</button>':''),'Released '+ago(o.released_at)+(o.released_by?' by '+first(nameOf(o.released_by)):''))).join(''):'<p class="empty">Nothing waiting. Gerry or Ross releases orders when they can go out.</p>';
@@ -110,6 +114,7 @@ function render(){
   $('heldWrap').hidden=!held.length;
   $('held').innerHTML=held.map(o=>row(o,me.can_release?'<button type="button" class="small" data-act="reopen" data-o="'+esc(o.order_number)+'">Release again</button>':'','On hold')).join('');
   $('packed').innerHTML=packed.length?packed.map(o=>row(o,'','Packed by '+esc(first(nameOf(o.packed_by)))+' at '+clock(o.packed_at)+' · '+(o.tracking_number?'<b>'+esc(o.tracking_number)+'</b>':'no tracking')+(o.unleashed_state==='synced'?' · <span class="ulOk">In Unleashed</span>':''))).join(''):'<p class="empty">Nothing packed yet today.</p>';
+  if(focusedCount){const el=document.querySelector('[data-count="'+CSS.escape(focusedCount)+'"]');if(el)el.focus()}
   if(focused){const el=document.querySelector('[data-scan="'+CSS.escape(focused)+'"]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
   else if(mine.length===1&&mine[0].print_count>0){const el=document.querySelector('[data-scan]');if(el&&!document.activeElement.closest('input,textarea'))el.focus()}
 }
@@ -134,7 +139,8 @@ function card(o){
   return '<article class="card" aria-label="Your order '+on+'"><div class="top"><h2>'+on+'</h2><span class="hint">You took this at '+clock(o.claimed_at)+(o.customer_ref?' · Ref '+esc(o.customer_ref):'')+'</span></div>'+
   '<div class="cardGrid"><div><div class="addr">'+esc(addr)+'</div>'+(o.notes?'<div class="notes"><b>Note:</b> '+esc(o.notes)+'</div>':'')+'</div><div>'+items+'</div></div>'+
   '<div class="steps">'+
-   '<div class="step"><span class="n">1</span><button type="button" class="pri" data-act="label" data-o="'+on+'">'+(o.print_count?'Print label again':'Print address label')+'</button><button type="button" data-act="slip" data-o="'+on+'">Print packing slip</button><button type="button" class="quiet small" data-act="labelpdf" data-o="'+on+'">Label PDF</button>'+(o.print_count?'<span class="hint">Label printed'+(o.print_count>1?' '+o.print_count+' times':'')+'</span>':'')+'</div>'+
+   '<div class="step"><span class="n">1</span><label class="count" for="cnt-'+on+'">Parcels <input id="cnt-'+on+'" type="number" inputmode="numeric" min="1" max="20" data-count="'+on+'" value="'+countOf(o.order_number)+'"></label><button type="button" class="pri" data-act="printall" data-o="'+on+'">'+(o.print_count?'Print again':'Print packing list and labels')+'</button>'+(o.print_count?'<span class="hint">Printed'+(o.print_count>1?' '+o.print_count+' times':'')+'</span>':'')+'</div>'+
+   '<div class="step sub"><span class="hint">One packing list plus an address label for each parcel, all on the label printer.</span><button type="button" class="quiet small" data-act="label" data-o="'+on+'">Labels only</button><button type="button" class="quiet small" data-act="labelpdf" data-o="'+on+'">PDF</button><button type="button" class="quiet small" data-act="slip" data-o="'+on+'">A4 packing slip</button></div>'+
    '<div class="step"><span class="n">2</span><form class="scan" data-form="'+on+'"><label class="sr" for="scan-'+on+'" style="position:absolute;left:-9999px">Tracking number for '+on+'</label><input id="scan-'+on+'" data-scan="'+on+'" autocomplete="off" spellcheck="false" placeholder="Scan the An Post label" value="'+esc(s.value||'')+'"><button type="submit" class="pri">Packed</button></form>'+
    (s.msg?'<div class="scanMsg '+(s.soft?'warn':'bad')+'" role="alert">'+esc(s.msg)+(s.soft?' <button type="button" class="small" data-act="forcepack" data-o="'+on+'">Save anyway</button>':'')+'</div>':'')+'</div>'+
   '</div>'+
@@ -148,10 +154,11 @@ document.addEventListener('click',async e=>{
   const n=b.dataset.o,o=find(n),act=b.dataset.act;
   if(b.disabled)return;b.disabled=true;
   try{
-    if(act==='claim'){const r=await call('claim_order',{p_order:n});if(r){toast('It’s yours. Print the label and packing slip.');window.scrollTo({top:0,behavior:'smooth'})}}
+    if(act==='claim'){const r=await call('claim_order',{p_order:n});if(r){toast('It’s yours. Set the number of parcels, then print.');window.scrollTo({top:0,behavior:'smooth'})}}
     else if(act==='hold'){if(confirmInline(b,'Hold '+n+'?'))await call('set_hold',{p_order:n,p_hold:true},n+' is on hold.')}
     else if(act==='reopen')await call('set_hold',{p_order:n,p_hold:false},n+' is back in the queue.');
     else if(act==='handback'){if(confirmInline(b,'Put '+n+' back?'))await call('hand_back',{p_order:n},n+' is back in the queue.')}
+    else if(act==='printall'&&o)await printAll(o);
     else if(act==='label'&&o)await printLabel(o);
     else if(act==='labelpdf'&&o)await labelPdf(o);
     else if(act==='slip'&&o)await printSlip(o);
@@ -172,7 +179,8 @@ function confirmInline(b,txt){
   setTimeout(()=>{if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.textContent=old}},4000);return false;
 }
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const n=f.dataset.form;pack(n,f.querySelector('input').value)});
-document.addEventListener('input',e=>{const i=e.target.closest('[data-scan]');if(i){const s=scanState[i.dataset.scan]||(scanState[i.dataset.scan]={});s.value=i.value;s.msg='';s.soft=false}});
+document.addEventListener('input',e=>{const c=e.target.closest('[data-count]');if(c){labelCount[c.dataset.count]=c.value;return}
+  const i=e.target.closest('[data-scan]');if(i){const s=scanState[i.dataset.scan]||(scanState[i.dataset.scan]={});s.value=i.value;s.msg='';s.soft=false}});
 
 async function pack(n,raw,noTracking,force){
   const s=scanState[n]||(scanState[n]={});
@@ -201,18 +209,28 @@ function printPages(srcs,css){
     if(!left)go();imgs.forEach(i=>{if(i.complete){if(--left===0)go()}else i.onload=i.onerror=()=>{if(--left===0)go()}});
   });
 }
-function labelPng(o){const cv=document.createElement('canvas');cv.width=1200;cv.height=1800;C.draw(cv,labelOf(o));return cv}
+const LABEL_CSS='@page{size:4in 6in;margin:0}img{width:4in;height:6in}';
+function labelPng(o,i,n){const cv=document.createElement('canvas');cv.width=1200;cv.height=1800;C.draw(cv,labelOf(o,i,n));return cv}
+// The 4x6 pages for an order: the packing list (if wanted), then one address label per parcel.
+function pagesFor(o,withList){
+  const n=countOf(o.order_number),out=withList?C.packingList(o).map(cv=>cv.toDataURL('image/png')):[];
+  for(let i=1;i<=n;i++)out.push(labelPng(o,i,n).toDataURL('image/png'));
+  return out;
+}
+async function printAll(o){
+  const r=await call('record_print',{p_order:o.order_number});if(!r)return;
+  await printPages(pagesFor(o,true),LABEL_CSS);
+}
 async function printLabel(o){
-  const n=await call('record_print',{p_order:o.order_number});
-  if(!n)return;
-  await printPages([labelPng(o).toDataURL('image/png')],'@page{size:4in 6in;margin:0}img{width:4in;height:6in}');
+  const r=await call('record_print',{p_order:o.order_number});if(!r)return;
+  await printPages(pagesFor(o,false),LABEL_CSS);
 }
 async function labelPdf(o){
   if(!window.jspdf){toast('The PDF maker didn’t load. Reload the page.',true);return}
-  const n=await call('record_print',{p_order:o.order_number});if(!n)return;
+  const r=await call('record_print',{p_order:o.order_number});if(!r)return;
   const doc=new jspdf.jsPDF({unit:'in',format:[4,6],orientation:'portrait',compress:true});
-  doc.addImage(labelPng(o).toDataURL('image/png'),'PNG',0,0,4,6,undefined,'FAST');
-  const a=document.createElement('a');a.href=URL.createObjectURL(doc.output('blob'));a.download='Label '+o.order_number+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  pagesFor(o,true).forEach((src,i)=>{if(i)doc.addPage([4,6],'portrait');doc.addImage(src,'PNG',0,0,4,6,undefined,'FAST')});
+  const a=document.createElement('a');a.href=URL.createObjectURL(doc.output('blob'));a.download='Labels '+o.order_number+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 async function printSlip(o){
   if(o.slip_path){

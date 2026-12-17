@@ -89,3 +89,7 @@ table.items th.q{text-align:right}
 .ulF{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.ulF .m{grid-column:1/-1;font-size:13px;color:var(--soft)}
 .ulF code{font:600 16px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .ulCard .a{display:flex;justify-content:flex-end}.ulOk{color:#1d7a3a}
+.step label.count{display:inline-flex;align-items:center;gap:8px;font-weight:700;margin:0}
+.step label.count input{width:76px;min-height:44px;font-size:18px;text-align:center}
+.step.sub{padding-left:38px;gap:8px}
+.step.sub .hint{flex-basis:100%}
