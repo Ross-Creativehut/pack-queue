@@ -93,6 +93,31 @@ async function call(fn,args,okMsg){
   if(okMsg)toast(okMsg);await load();return data==null?true:data;
 }
 
+/* ---------- editing (managers) ---------- */
+const editing={};
+const lines=v=>v.split('\n').map(x=>x.trim()).filter(Boolean);
+function rowE(o,acts,meta){
+  if(editing[o.order_number])return editForm(o);
+  return row(o,acts+(me.can_release?'<button type="button" class="quiet small" data-act="edit" data-o="'+esc(o.order_number)+'">Edit</button>':''),meta);
+}
+function editForm(o){
+  const on=esc(o.order_number),id='ed-'+on.replace(/[^\w-]/g,'_'),packed=o.state==='packed';
+  return '<form class="edit" data-edit="'+on+'"><div class="top"><span class="o">'+on+'</span><span class="hint">'+esc({released:'Ready to pack',claimed:'Being packed by '+nameOf(o.claimed_by),held:'On hold',packed:'Packed'}[o.state]||o.state)+'</span></div>'+
+   '<div class="editGrid"><div><label for="'+id+'-a">Delivery address</label><textarea id="'+id+'-a" name="address" spellcheck="false">'+esc((o.address_lines||[]).join('\n'))+'</textarea></div>'+
+   '<div><label for="'+id+'-c">Customer</label><input id="'+id+'-c" name="customer" value="'+esc(o.customer||'')+'">'+
+   '<div class="two"><div><label for="'+id+'-e">Eircode</label><input id="'+id+'-e" name="eircode" value="'+esc(o.eircode||'')+'" autocomplete="off"></div><div><label for="'+id+'-y">Country</label><input id="'+id+'-y" name="country" value="'+esc(o.country||'Ireland')+'"></div></div>'+
+   '<label for="'+id+'-r">Reference</label><input id="'+id+'-r" name="ref" value="'+esc(o.customer_ref||'')+'">'+
+   '<label for="'+id+'-n">Note for the packer</label><input id="'+id+'-n" name="notes" value="'+esc(o.notes||'')+'">'+
+   (packed?'<label for="'+id+'-t">Tracking numbers, one per line</label><textarea id="'+id+'-t" name="tracking" class="short" spellcheck="false">'+esc(tracksOf(o).join('\n'))+'</textarea>':'')+
+   '</div></div><div class="editActs"><button type="submit" class="pri">Save</button><button type="button" data-act="editcancel" data-o="'+on+'">Cancel</button><button type="button" class="quiet danger" data-act="delete" data-o="'+on+'">Delete order</button></div></form>';
+}
+document.addEventListener('submit',async e=>{const f=e.target.closest('[data-edit]');if(!f)return;e.preventDefault();
+  const n=f.dataset.edit,v=k=>(f.elements[k]?f.elements[k].value:'').trim(),b=f.querySelector('[type=submit]');b.disabled=true;
+  const addr=lines(f.elements.address.value);
+  const r=await call('update_order',{p_order:n,p_customer:v('customer')||addr[0]||'',p_address:addr,p_eircode:C.fmtEir(v('eircode')),p_country:v('country')||'Ireland',
+    p_notes:v('notes'),p_ref:v('ref'),p_tracking:f.elements.tracking?lines(f.elements.tracking.value.toUpperCase()).map(t=>t.replace(/[^0-9A-Z]/g,'')):null});
+  b.disabled=false;if(r){delete editing[n];toast(n+' saved.');render()}});
+
 /* ---------- queue rendering ---------- */
 const scanState={};  // order -> {value,msg,soft}
 function render(){
@@ -107,13 +132,13 @@ function render(){
   $('ul').innerHTML=toEnter.map(ulCard).join('');
   const focused=document.activeElement&&document.activeElement.dataset.scan;
   const focusedCount=document.activeElement&&document.activeElement.dataset.count;
-  $('mine').innerHTML=mine.map(card).join('');
+  $('mine').innerHTML=mine.map(o=>editing[o.order_number]?editForm(o):card(o)).join('');
   $('nReady').textContent=ready.length;$('nClaimed').textContent=others.length;$('nHeld').textContent=held.length;$('nPacked').textContent=packed.length;
-  $('ready').innerHTML=ready.length?ready.map(o=>row(o,'<button type="button" class="pri" data-act="claim" data-o="'+esc(o.order_number)+'">Pack this</button>'+(me.can_release?'<button type="button" class="quiet small" data-act="hold" data-o="'+esc(o.order_number)+'">Hold</button>':''),'Released '+ago(o.released_at)+(o.released_by?' by '+first(nameOf(o.released_by)):''))).join(''):'<p class="empty">Nothing waiting. Gerry or Ross releases orders when they can go out.</p>';
-  $('claimed').innerHTML=others.length?others.map(o=>row(o,me.can_release?'<button type="button" class="quiet small" data-act="handback" data-o="'+esc(o.order_number)+'">Put back in queue</button>':'','<b>'+esc(nameOf(o.claimed_by))+'</b> since '+clock(o.claimed_at)+(o.print_count?' · label printed':''))).join(''):'<p class="empty">No one else is packing right now.</p>';
+  $('ready').innerHTML=ready.length?ready.map(o=>rowE(o,'<button type="button" class="pri" data-act="claim" data-o="'+esc(o.order_number)+'">Pack this</button>'+(me.can_release?'<button type="button" class="quiet small" data-act="hold" data-o="'+esc(o.order_number)+'">Hold</button>':''),'Released '+ago(o.released_at)+(o.released_by?' by '+first(nameOf(o.released_by)):''))).join(''):'<p class="empty">Nothing waiting. Gerry or Ross releases orders when they can go out.</p>';
+  $('claimed').innerHTML=others.length?others.map(o=>rowE(o,me.can_release?'<button type="button" class="quiet small" data-act="handback" data-o="'+esc(o.order_number)+'">Put back in queue</button>':'','<b>'+esc(nameOf(o.claimed_by))+'</b> since '+clock(o.claimed_at)+(o.print_count?' · label printed':''))).join(''):'<p class="empty">No one else is packing right now.</p>';
   $('heldWrap').hidden=!held.length;
-  $('held').innerHTML=held.map(o=>row(o,me.can_release?'<button type="button" class="small" data-act="reopen" data-o="'+esc(o.order_number)+'">Release again</button>':'','On hold')).join('');
-  $('packed').innerHTML=packed.length?packed.map(o=>row(o,'','Packed by '+esc(first(nameOf(o.packed_by)))+' at '+clock(o.packed_at)+' · '+(tracksOf(o).length?'<b>'+tracksOf(o).map(esc).join(', ')+'</b>'+(tracksOf(o).length>1?' ('+tracksOf(o).length+' parcels)':''):'no tracking')+(o.unleashed_state==='synced'?' · <span class="ulOk">In Unleashed</span>':''))).join(''):'<p class="empty">Nothing packed yet today.</p>';
+  $('held').innerHTML=held.map(o=>rowE(o,me.can_release?'<button type="button" class="small" data-act="reopen" data-o="'+esc(o.order_number)+'">Release again</button>':'','On hold')).join('');
+  $('packed').innerHTML=packed.length?packed.map(o=>rowE(o,'','Packed by '+esc(first(nameOf(o.packed_by)))+' at '+clock(o.packed_at)+' · '+(tracksOf(o).length?'<b>'+tracksOf(o).map(esc).join(', ')+'</b>'+(tracksOf(o).length>1?' ('+tracksOf(o).length+' parcels)':''):'no tracking')+(o.unleashed_state==='synced'?' · <span class="ulOk">In Unleashed</span>':''))).join(''):'<p class="empty">Nothing packed yet today.</p>';
   if(focusedCount){const el=document.querySelector('[data-count="'+CSS.escape(focusedCount)+'"]');if(el)el.focus()}
   if(focused){const el=document.querySelector('[data-scan="'+CSS.escape(focused)+'"]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
   else if(mine.length===1&&mine[0].print_count>0){const el=document.querySelector('[data-scan]');if(el&&!document.activeElement.closest('input,textarea'))el.focus()}
@@ -145,7 +170,7 @@ function card(o){
    (got?'<div class="scanned">'+s.list.map((t,i)=>'<span class="chip">'+(want>1||got>1?'<span class="m">'+(i+1)+'</span> ':'')+esc(t)+'<button type="button" class="x" data-act="unscan" data-o="'+on+'" data-i="'+i+'" aria-label="Remove '+esc(t)+'">×</button></span>').join('')+'</div>':'')+
    (s.msg?'<div class="scanMsg '+(s.info?'info':s.soft?'warn':'bad')+'" role="alert">'+esc(s.msg)+(s.soft?' <button type="button" class="small" data-act="forcepack" data-o="'+on+'">Save anyway</button>':'')+'</div>':'')+'</div>'+
   '</div>'+
-  '<div class="minor"><button type="button" class="quiet small" data-act="notrack" data-o="'+on+'">Packed, no tracking number</button><button type="button" class="quiet small" data-act="handback" data-o="'+on+'">I can’t pack this, put it back</button></div></article>';
+  '<div class="minor"><button type="button" class="quiet small" data-act="notrack" data-o="'+on+'">Packed, no tracking number</button><button type="button" class="quiet small" data-act="handback" data-o="'+on+'">I can’t pack this, put it back</button>'+(me.can_release?'<button type="button" class="quiet small" data-act="edit" data-o="'+on+'">Edit order</button>':'')+'</div></article>';
 }
 
 /* ---------- queue actions ---------- */
@@ -167,6 +192,9 @@ document.addEventListener('click',async e=>{
     else if(act==='copy'){await copyText(b.dataset.v);const t=b.textContent;b.textContent='Copied';setTimeout(()=>{if(b.isConnected)b.textContent=t},1500)}
     else if(act==='ulDone')await call('record_unleashed_sync',{p_order:n,p_ok:true,p_detail:'Entered in Unleashed by '+me.name},n+' ticked off.');
     else if(act==='finish'){const i=document.querySelector('[data-scan="'+CSS.escape(n)+'"]');await pack(n,i?i.value:'',false,false,true)}
+    else if(act==='edit'){editing[n]=true;render();const t=document.querySelector('[data-edit="'+CSS.escape(n)+'"] textarea');if(t)t.focus()}
+    else if(act==='editcancel'){delete editing[n];render()}
+    else if(act==='delete'){if(confirmInline(b,'Delete '+n+' for good?')){delete editing[n];delete scanState[n];await call('delete_order',{p_order:n},n+' deleted.')}}
     else if(act==='unscan'){const st=scanState[n];if(st&&st.list){st.list.splice(+b.dataset.i,1);st.msg='';st.warnedCount=false;render()}}
     else if(act==='forcepack')await pack(n,(scanState[n]||{}).value,false,true);
   }finally{b.disabled=false}
@@ -181,7 +209,7 @@ function confirmInline(b,txt){
   const old=b.textContent;b.dataset.armed='1';b.textContent=txt+' Tap again';
   setTimeout(()=>{if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.textContent=old}},4000);return false;
 }
-// Enter (what the scanner sends) adds a parcel; the Packed button finishes. With one parcel, Enter finishes too.
+// Enter (what the scanner sends) adds a tracking number; only the Packed button finishes the order.
 document.addEventListener('submit',e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const n=f.dataset.form;
   pack(n,f.querySelector('input').value)});
 document.addEventListener('input',e=>{const c=e.target.closest('[data-count]');if(c){labelCount[c.dataset.count]=c.value;return}
@@ -202,7 +230,8 @@ async function pack(n,raw,noTracking,force,finish){
       s.list.push(k.t);s.value='';s.warnedCount=false;
     }else if(!s.list.length)return say('Scan the barcode on the An Post label first.');
     const want=countOf(n),got=s.list.length;
-    if(got<want&&!finish&&k.t)return say('Parcel '+got+' of '+want+' scanned. Scan the next label.',false,true);
+    // A scan only adds the tracking number; the packer presses Packed to finish.
+    if(!finish)return say(want>1?(got<want?'Parcel '+got+' of '+want+' scanned. Scan the next label.':'All '+want+' parcels scanned. Press Packed when you’re done.'):'Tracking number added. Press Packed when the order is ready.',false,true);
     if(got<want&&!s.warnedCount){s.warnedCount=true;return say('Only '+got+' of '+want+' parcels scanned. Scan the rest, or press Packed again to save with '+got+'.')}
   }
   const o=find(n);
