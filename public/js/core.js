@@ -109,11 +109,59 @@ function draw(cv,l){
   let y=top+size*1.05;
   for(const r of rows){ctx.fillText(r,M,y,MW);y+=size*1.42}
   if(cfg.showOrder&&l.order){ctx.font='400 40px "Inter Tight",Arial,sans-serif';ctx.fillText('Order '+l.order,M,1470)}
+  if(l.parcels>1){ctx.font='800 56px "Inter Tight","Arial Black",Arial,sans-serif';ctx.textAlign='right';ctx.fillText('Parcel '+l.parcel+' of '+l.parcels,W-M,1470);ctx.textAlign='left'}
   ctx.font='400 44px "Inter Tight",Arial,sans-serif';ctx.fillText('Sender:',M,1572);
   let fs=44;ctx.font='400 '+fs+'px "Inter Tight",Arial,sans-serif';
   while(ctx.measureText(cfg.sender).width>740&&fs>26){fs-=2;ctx.font='400 '+fs+'px "Inter Tight",Arial,sans-serif'}
   ctx.fillText(cfg.sender,M,1630);
   if(logo.complete&&logo.naturalWidth)ctx.drawImage(logo,880,1543,161,117);
+}
+
+/* ---------- 4x6 packing list (300 dpi): what goes in the box, for the label printer ---------- */
+function packingList(o){
+  const W=1200,H=1800,M=80,QW=170,CX=M+QW+30,CW=W-M-CX;
+  const F=(w,s)=>w+' '+s+'px "Inter Tight",Arial,sans-serif';
+  const qtyTxt=q=>q==null||q===''?'':String(+(+q).toFixed(2));
+  const meas=document.createElement('canvas').getContext('2d');
+  // Lay out every row first so the list can run onto more pages when it is long.
+  const rows=(o.lines||[]).map(r=>{
+    meas.font=F(800,50);const code=wrap(meas,String(r.code||''),CW).slice(0,2);
+    meas.font=F(400,42);const desc=wrap(meas,String(r.desc||''),CW).slice(0,4);
+    return{q:qtyTxt(r.qty),code,desc,h:24+code.length*58+desc.length*50+18};
+  });
+  const total=(o.lines||[]).reduce((n,r)=>n+(+r.qty||0),0);
+  const top0=470,top=340,foot=1560;
+  const pages=[];let pg=[],y=top0;
+  for(const r of rows){if(pg.length&&y+r.h>foot){pages.push(pg);pg=[];y=top}pg.push(r);y+=r.h}
+  pages.push(pg);
+  return pages.map((pg,i)=>{
+    const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+    x.fillStyle='#fff';x.fillRect(0,0,W,H);x.fillStyle='#000';x.textBaseline='alphabetic';
+    x.font=F(400,44);x.fillText('Packing list',M,120);
+    if(pages.length>1){x.textAlign='right';x.fillText('Page '+(i+1)+' of '+pages.length,W-M,120);x.textAlign='left'}
+    x.font=F(800,84);x.fillText(o.order_number||'',M,215,W-2*M);
+    let y;
+    if(i===0){
+      x.font=F(400,46);x.fillText(o.customer||(o.address_lines||[])[0]||'',M,285,W-2*M);
+      if(o.customer_ref){x.fillText('Ref '+o.customer_ref,M,345,W-2*M)}
+      y=top0-60;
+    }else y=top-60;
+    x.font=F(700,34);x.fillText('QTY',M,y);x.fillText('CODE / DESCRIPTION',CX,y);
+    x.fillRect(M,y+16,W-2*M,5);y+=21;
+    for(const r of pg){
+      let ry=y+24+50;
+      x.font=F(800,72);x.fillText(r.q,M,ry+8,QW);
+      x.font=F(800,50);for(const t of r.code){x.fillText(t,CX,ry,CW);ry+=58}
+      x.font=F(400,42);for(const t of r.desc){x.fillText(t,CX,ry-8,CW);ry+=50}
+      y+=r.h;x.fillRect(M,y-3,W-2*M,3);
+    }
+    if(!rows.length){x.font=F(400,44);x.fillText('No items were read from the packing slip.',M,y+80,W-2*M)}
+    if(i===pages.length-1){
+      x.font=F(800,48);x.fillText(rows.length+' line'+(rows.length===1?'':'s')+' · '+(+total.toFixed(2))+' item'+(total===1?'':'s'),M,1640,W-2*M);
+      if(o.notes){x.font=F(400,36);const n=wrap(x,'Note: '+o.notes,W-2*M);x.fillText(n[0]+(n.length>1?'…':''),M,1710,W-2*M)}
+    }
+    return cv;
+  });
 }
 
 /* ---------- order details: product rows, notes, customer reference ---------- */
@@ -198,5 +246,5 @@ async function renderPages(data,pages,scale){
 }
 
 if(window.pdfjsLib&&window.pdfjsWorker)pdfjsLib.GlobalWorkerOptions.workerSrc='';
-window.LabelCore={KEYS,COUNTIES,EIR,fmtEir,isIE,segmentsOf,extract,cleanup,details,check,LV,draw,parseSlip,renderPages,cfg,logo};
+window.LabelCore={KEYS,COUNTIES,EIR,fmtEir,isIE,segmentsOf,extract,cleanup,details,check,LV,draw,packingList,parseSlip,renderPages,cfg,logo};
 })();
