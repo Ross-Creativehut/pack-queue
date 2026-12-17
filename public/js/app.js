@@ -75,7 +75,7 @@ $('nav').onclick=e=>{const b=e.target.closest('[data-view]');if(b){show(b.datase
 async function load(){
   if(loading)return loading;
   loading=(async()=>{
-    const {data,error}=await sb.from('orders').select('*').or('state.in.(released,claimed,held),packed_at.gte.'+startOfToday()).order('released_at',{ascending:true});
+    const {data,error}=await sb.from('orders').select('*').or('state.in.(released,claimed,held),packed_at.gte.'+startOfToday()+',unleashed_state.eq.pending').order('released_at',{ascending:true});
     if(error)toast('Couldn’t load the queue: '+errText(error),true);else{orders=data||[];lastLoad=Date.now()}
     render();if(view==='release')renderPending(true);
   })();
@@ -98,7 +98,10 @@ function render(){
   const ready=orders.filter(o=>o.state==='released');
   const others=orders.filter(o=>o.state==='claimed'&&o.claimed_by!==me.email);
   const held=orders.filter(o=>o.state==='held');
-  const packed=orders.filter(o=>o.state==='packed').sort((a,b)=>new Date(b.packed_at)-new Date(a.packed_at));
+  const packed=orders.filter(o=>o.state==='packed'&&o.packed_at>=startOfToday()).sort((a,b)=>new Date(b.packed_at)-new Date(a.packed_at));
+  const toEnter=me.can_release?orders.filter(o=>o.state==='packed'&&o.tracking_number&&o.unleashed_state==='pending').sort((a,b)=>new Date(a.packed_at)-new Date(b.packed_at)):[];
+  $('ulWrap').hidden=!toEnter.length;$('nUl').textContent=toEnter.length;
+  $('ul').innerHTML=toEnter.map(ulCard).join('');
   const focused=document.activeElement&&document.activeElement.dataset.scan;
   $('mine').innerHTML=mine.map(card).join('');
   $('nReady').textContent=ready.length;$('nClaimed').textContent=others.length;$('nHeld').textContent=held.length;$('nPacked').textContent=packed.length;
@@ -106,9 +109,18 @@ function render(){
   $('claimed').innerHTML=others.length?others.map(o=>row(o,me.can_release?'<button type="button" class="quiet small" data-act="handback" data-o="'+esc(o.order_number)+'">Put back in queue</button>':'','<b>'+esc(nameOf(o.claimed_by))+'</b> since '+clock(o.claimed_at)+(o.print_count?' · label printed':''))).join(''):'<p class="empty">No one else is packing right now.</p>';
   $('heldWrap').hidden=!held.length;
   $('held').innerHTML=held.map(o=>row(o,me.can_release?'<button type="button" class="small" data-act="reopen" data-o="'+esc(o.order_number)+'">Release again</button>':'','On hold')).join('');
-  $('packed').innerHTML=packed.length?packed.map(o=>row(o,o.tracking_number&&o.unleashed_state!=='synced'&&!syncing.has(o.order_number)?'<button type="button" class="small" data-act="ulsync" data-o="'+esc(o.order_number)+'">'+(o.unleashed_state==='failed'?'Try Unleashed again':'Send to Unleashed')+'</button>':'','Packed by '+esc(first(nameOf(o.packed_by)))+' at '+clock(o.packed_at)+' · '+(o.tracking_number?'<b>'+esc(o.tracking_number)+'</b>':'no tracking')+ulStatus(o))).join(''):'<p class="empty">Nothing packed yet today.</p>';
+  $('packed').innerHTML=packed.length?packed.map(o=>row(o,'','Packed by '+esc(first(nameOf(o.packed_by)))+' at '+clock(o.packed_at)+' · '+(o.tracking_number?'<b>'+esc(o.tracking_number)+'</b>':'no tracking')+(o.unleashed_state==='synced'?' · <span class="ulOk">In Unleashed</span>':''))).join(''):'<p class="empty">Nothing packed yet today.</p>';
   if(focused){const el=document.querySelector('[data-scan="'+CSS.escape(focused)+'"]');if(el){el.focus();el.setSelectionRange(el.value.length,el.value.length)}}
   else if(mine.length===1&&mine[0].print_count>0){const el=document.querySelector('[data-scan]');if(el&&!document.activeElement.closest('input,textarea'))el.focus()}
+}
+/* Shipment details for Gerry to paste into Unleashed, one copy button per field. */
+const dmy=t=>new Date(t).toLocaleDateString('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'});
+function ulCard(o){
+  const on=esc(o.order_number);
+  const f=(label,val)=>'<div class="ulF"><span class="m">'+label+'</span><code>'+esc(val)+'</code><button type="button" class="small" data-act="copy" data-v="'+esc(val)+'">Copy</button></div>';
+  return '<div class="ulCard"><div class="ulHead"><span class="o">'+on+'</span><span class="m">'+esc(o.customer||'')+' · packed by '+esc(first(nameOf(o.packed_by)))+' '+ago(o.packed_at)+'</span></div>'+
+    '<div class="ulFields">'+f('Order',o.order_number)+f('Tracking number',o.tracking_number)+f('Shipping company','An Post')+f('Dispatch date',dmy(o.packed_at))+'</div>'+
+    '<div class="a"><button type="button" class="pri" data-act="ulDone" data-o="'+on+'">Done in Unleashed</button></div></div>';
 }
 function row(o,acts,meta){
   return '<div class="row'+(o.claimed_by===me.email&&o.state==='claimed'?' mineRow':'')+'"><span class="o">'+esc(o.order_number)+'</span>'+
@@ -144,10 +156,15 @@ document.addEventListener('click',async e=>{
     else if(act==='labelpdf'&&o)await labelPdf(o);
     else if(act==='slip'&&o)await printSlip(o);
     else if(act==='notrack'){if(confirmInline(b,'No tracking for '+n+'?'))await pack(n,'',true)}
-    else if(act==='ulsync')await syncUnleashed(n);
+    else if(act==='copy'){await copyText(b.dataset.v);const t=b.textContent;b.textContent='Copied';setTimeout(()=>{if(b.isConnected)b.textContent=t},1500)}
+    else if(act==='ulDone')await call('record_unleashed_sync',{p_order:n,p_ok:true,p_detail:'Entered in Unleashed by '+me.name},n+' ticked off.');
     else if(act==='forcepack')await pack(n,(scanState[n]||{}).value,false,true);
   }finally{b.disabled=false}
 });
+async function copyText(v){
+  try{await navigator.clipboard.writeText(v)}
+  catch{const t=document.createElement('textarea');t.value=v;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();document.execCommand('copy');t.remove()}
+}
 // Two-tap confirm without a dialog: first tap arms the button, second tap within 4 s does it.
 function confirmInline(b,txt){
   if(b.dataset.armed){delete b.dataset.armed;return true}
@@ -169,30 +186,7 @@ async function pack(n,raw,noTracking,force){
   const o=find(n);
   if(o&&!o.print_count&&!force&&!noTracking&&!s.warnedPrint){s.warnedPrint=true;s.msg='The address label hasn’t been printed from here. If you made it another way, press Packed again.';s.soft=false;render();return}
   const r=await call('mark_packed',{p_order:n,p_tracking:noTracking?null:raw,p_no_tracking:!!noTracking});
-  if(r){delete scanState[n];toast(n+' packed'+(noTracking?'.':' with '+raw+'.'));if(!noTracking)syncUnleashed(n,true)}
-}
-
-/* ---------- Unleashed: dispatch the shipment with the tracking number ---------- */
-const syncing=new Set();
-async function syncUnleashed(n,quiet){
-  if(syncing.has(n))return;syncing.add(n);render();
-  try{
-    const {data:{session}}=await sb.auth.getSession();
-    const r=await fetch('/api/unleashed-sync',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session&&session.access_token)},body:JSON.stringify({order:n})});
-    const j=await r.json().catch(()=>({ok:false,detail:'No answer from the server ('+r.status+').'}));
-    if(j.configured===false){if(!quiet)toast(j.detail,true)}
-    else if(j.ok)toast(n+': '+j.detail);
-    else toast(n+' wasn’t updated in Unleashed. '+j.detail,true);
-  }catch(e){toast(n+' wasn’t updated in Unleashed. '+errText(e),true)}
-  finally{syncing.delete(n);await load()}
-}
-function ulStatus(o){
-  if(!o.tracking_number)return'';
-  const on=esc(o.order_number);
-  if(syncing.has(o.order_number))return' · <span class="ul">Sending to Unleashed…</span>';
-  if(o.unleashed_state==='synced')return' · <span class="ul ok" title="'+esc(o.unleashed_detail||'')+'">In Unleashed'+(o.unleashed_shipment?' ('+esc(o.unleashed_shipment)+')':'')+'</span>';
-  if(o.unleashed_state==='failed')return' · <span class="ul bad">Not in Unleashed: '+esc(o.unleashed_detail||'')+'</span>';
-  return' · <span class="ul">Not sent to Unleashed yet</span>';
+  if(r){delete scanState[n];toast(n+' packed'+(noTracking?'.':' with '+raw+'.'))}
 }
 
 /* ---------- printing ---------- */
