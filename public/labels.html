@@ -135,10 +135,20 @@ function segmentsOf(items){
   segs.forEach(s=>s.t=s.t.replace(/\s+/g,' ').trim());
   return segs;
 }
+/* Order number: an Unleashed SO number, else the "Packing Slip # ..." title (web-store orders like creative-h#1936),
+   else whatever sits under the "Order Number" column heading. */
+function orderOf(segs,all){
+  const so=all.match(/\b(SO-\d{3,})\b/);if(so)return so[1];
+  const ps=all.match(/packing\s*slip\s*(?:#|no\.?|number)\s*:?\s*([A-Za-z0-9][\w\-#\/.]*)/i);if(ps)return ps[1];
+  const h=segs.find(s=>/^order\s*(number|no\.?|#)$/i.test(s.t));
+  if(h){const below=segs.filter(s=>s.y>h.y+2&&s.y<h.y+40&&s.x<h.r+20&&s.r>h.x-20).sort((a,b)=>a.y-b.y)[0];
+    if(below&&/^[A-Za-z0-9][\w\-#\/.]*$/.test(below.t))return below.t}
+  return '';
+}
 function extract(items,pageNo){
   const segs=segmentsOf(items);
   const all=segs.map(s=>s.t).join('\n');
-  const order=(all.match(/\b(SO-\d{3,})\b/)||[])[1]||'';
+  const order=orderOf(segs,all);
   const LRE=/^(deliver(?:y)?\s*(?:to|address)|ship(?:ping)?\s*(?:to|address))\s*:?\s*(.*)$/i;
   const L=segs.find(s=>LRE.test(s.t)||/^(deliver(y)?(to|address)|shipto|shippingaddress):?$/i.test(s.t.replace(/\s+/g,"")));
   // Some layouts put the first address line on the same line as the label ("Deliver To: Beneavin De La Salle").
