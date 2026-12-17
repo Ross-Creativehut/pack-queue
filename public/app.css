@@ -83,7 +83,17 @@ table.items th.q{text-align:right}
 .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
 #printFrameHost iframe{position:fixed;right:0;bottom:0;width:0;height:0;border:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.ulCard{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:10px}
+.ulHead{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}.ulHead .o{font:800 17px "Inter Tight",Manrope,sans-serif}
+.ulFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.ulF{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:center}.ulF .m{grid-column:1/-1;font-size:13px;color:var(--soft)}
+.ulF code{font:600 16px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.ulCard .a{display:flex;justify-content:flex-end}.ulOk{color:#1d7a3a}
 .step label.count{display:inline-flex;align-items:center;gap:8px;font-weight:700;margin:0}
 .step label.count input{width:76px;min-height:44px;font-size:18px;text-align:center}
 .step.sub{padding-left:38px;gap:8px}
 .step.sub .hint{flex-basis:100%}
+.scanned{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;padding-left:38px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:2px 4px 2px 12px;font:600 15px ui-monospace,Menlo,monospace}
+.chip .m{color:var(--soft);font-weight:400}.chip .x{min-height:28px;width:28px;padding:0;border:0;background:none;font-size:18px}
+.scanMsg.info{color:var(--soft)}
