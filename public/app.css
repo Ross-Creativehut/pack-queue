@@ -97,3 +97,10 @@ table.items th.q{text-align:right}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);border-radius:999px;padding:2px 4px 2px 12px;font:600 15px ui-monospace,Menlo,monospace}
 .chip .m{color:var(--soft);font-weight:400}.chip .x{min-height:28px;width:28px;padding:0;border:0;background:none;font-size:18px}
 .scanMsg.info{color:var(--soft)}
+.edit{border:2px solid var(--ink);border-radius:12px;padding:12px 14px;display:grid;gap:10px;background:var(--bg)}
+.edit .top{display:flex;gap:12px;align-items:baseline}.edit .o{font:800 17px "Inter Tight",Manrope,sans-serif}
+.edit label{display:block;font-weight:700;font-size:14px;margin:8px 0 4px}
+.editGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.edit textarea{min-height:170px}.edit textarea.short{min-height:80px;font-family:ui-monospace,Menlo,monospace}
+.editActs{display:flex;gap:8px;flex-wrap:wrap}.editActs .danger{margin-left:auto;color:#b3261e;border-color:#b3261e}
+@media(max-width:640px){.editGrid{grid-template-columns:minmax(0,1fr)}}
