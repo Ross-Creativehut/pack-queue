@@ -26,6 +26,10 @@ function segmentsOf(items){
 function orderOf(segs,all){
   const so=all.match(/\b(SO-\d{3,})\b/);if(so)return so[1];
   const ps=all.match(/packing\s*slip\s*(?:#|no\.?|number)\s*:?\s*([A-Za-z0-9][\w\-#\/.]*)/i);if(ps)return ps[1];
+  // Slip v2: a "PACKING SLIP" heading with the order number on the line under it.
+  const pt=segs.find(s=>/^packing\s*slip$/i.test(s.t));
+  if(pt){const v=segs.filter(s=>s.y>pt.y+2&&s.y<pt.y+40&&s.r>pt.x).sort((a,b)=>a.y-b.y)[0];
+    if(v&&/^[A-Za-z0-9][\w\-#\/.]*$/.test(v.t)&&/\d/.test(v.t))return v.t}
   const h=segs.find(s=>/^order\s*(number|no\.?|#)$/i.test(s.t));
   if(h){const below=segs.filter(s=>s.y>h.y+2&&s.y<h.y+40&&s.x<h.r+20&&s.r>h.x-20).sort((a,b)=>a.y-b.y)[0];
     if(below&&/^[A-Za-z0-9][\w\-#\/.]*$/.test(below.t))return below.t}
@@ -67,7 +71,9 @@ function cleanup(raw){
     lines.push(t);
   }
   if(lines.length&&COUNTRIES.includes(lines[lines.length-1].toLowerCase()))country=lines.pop();
-  if(attn)lines.unshift(attn);
+  // The Attn name can print with its spaces lost ("SineadRaftery"): skip it when it repeats the first line.
+  const bare=t=>t.toLowerCase().replace(/\s+/g,'');
+  if(attn&&!lines.some(l=>bare(l)===bare(attn)))lines.unshift(attn);
   const seen=new Set();
   lines=lines.filter((t,i)=>{const k=t.toLowerCase();if(seen.has(k))return false;seen.add(k);
     const p=lines[i-1];if(p&&!/\s/.test(t)&&new RegExp('^'+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s+\\d','i').test(p))return false;return true});
@@ -184,7 +190,9 @@ function sub(items){
   const t=items.slice().sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim()
     .replace(/^component\s*products?\s*:?\s*/i,'');
   if(!t||/^[\d\s]{6,}$/.test(t)||/^(received|page \d|total|sub-?total|packed by)/i.test(t))return '';
-  return t;
+  // Unleashed prints a part as "45522 - Computer Science & AI Kit 7-9 (2.0000)": show it as "2 × 45522 Computer Science & AI Kit 7-9".
+  const m=t.match(/^(\S+)\s+-\s+(.+?)\s*\((\d+(?:\.\d+)?)\)$/);
+  return m?(+m[3])+' × '+m[1]+'  '+m[2]:t;
 }
 function details(items){
   const segs=segmentsOf(items.map(i=>({...i})));
