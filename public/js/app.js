@@ -160,7 +160,7 @@ function row(o,acts,meta){
 function card(o){
   const s=scanState[o.order_number]||{},on=esc(o.order_number),got=(s.list||[]).length,want=countOf(o.order_number);
   const addr=[...(o.address_lines||[]),C.fmtEir(o.eircode||''),C.isIE(o.country)?'':o.country].filter(Boolean).join('\n');
-  const items=(o.lines||[]).length?'<table class="items"><thead><tr><th class="q">Qty</th><th>Item</th></tr></thead><tbody>'+o.lines.map(r=>'<tr><td class="q">'+esc(r.qty==null?'':+(+r.qty).toFixed(2))+'</td><td><b>'+esc(r.code)+'</b><br>'+esc(r.desc)+'</td></tr>').join('')+'</tbody></table>':'<p class="hint">No item lines were read from the packing slip. Use the printed slip.</p>';
+  const items=(o.lines||[]).length?'<table class="items"><thead><tr><th class="q">Qty</th><th>Item</th></tr></thead><tbody>'+o.lines.map(r=>'<tr><td class="q">'+esc(r.qty==null?'':+(+r.qty).toFixed(2))+'</td><td><b>'+esc(r.code)+'</b><br>'+esc(r.desc)+((r.parts||[]).length?'<ul class="parts">'+r.parts.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'')+'</td></tr>').join('')+'</tbody></table>':'<p class="hint">No item lines were read from the packing slip. Use the printed slip.</p>';
   return '<article class="card" aria-label="Your order '+on+'"><div class="top"><h2>'+on+'</h2><span class="hint">You took this at '+clock(o.claimed_at)+(o.customer_ref?' · Ref '+esc(o.customer_ref):'')+'</span></div>'+
   '<div class="cardGrid"><div><div class="addr">'+esc(addr)+'</div>'+(o.notes?'<div class="notes"><b>Note:</b> '+esc(o.notes)+'</div>':'')+'</div><div>'+items+'</div></div>'+
   '<div class="steps">'+
@@ -296,7 +296,8 @@ async function printSlip(o){
   if(o.notes){y+=20;x.font='700 28px Manrope,Arial';x.fillText('Note: ',90,y);x.font='400 28px Manrope,Arial';x.fillText(o.notes.slice(0,80),180,y);y+=40}
   y+=40;x.font='700 26px Manrope,Arial';x.fillText('Qty',90,y);x.fillText('Code',200,y);x.fillText('Description',470,y);y+=14;x.fillRect(90,y,1060,2);y+=44;
   x.font='400 26px Manrope,Arial';
-  (o.lines||[]).forEach(r=>{if(y>h-200)return;x.fillText(r.qty==null?'':String(+(+r.qty).toFixed(2)),90,y);x.fillText(r.code||'',200,y,250);x.fillText(r.desc||'',470,y,680);y+=44});
+  (o.lines||[]).forEach(r=>{if(y>h-200)return;x.fillText(r.qty==null?'':String(+(+r.qty).toFixed(2)),90,y);x.fillText(r.code||'',200,y,250);x.fillText(r.desc||'',470,y,680);y+=44;
+    (r.parts||[]).forEach(t=>{if(y>h-200)return;x.fillText('• '+t,500,y,650);y+=40})});
   y=h-160;x.font='400 26px Manrope,Arial';x.fillText('Packed by: ________________________     Date: ______________',90,y);
   await printPages([cv.toDataURL('image/png')],'@page{size:A4;margin:0}img{width:210mm;height:297mm}');
 }

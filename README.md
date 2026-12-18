@@ -19,3 +19,7 @@ The repo is linked to the Vercel project `pack-queue`; every push to `main` depl
 ## Entering shipments in Unleashed (v1, by hand)
 
 Packed orders with a tracking number appear for managers under *To enter in Unleashed*, with copy buttons for the order number, tracking number, shipping company and dispatch date. After adding and dispatching the shipment in Unleashed, press *Done in Unleashed* to tick it off. Orders stay in that list until ticked, even after today. Automatic sync through the Unleashed API is parked for now; the `unleashed_*` columns on `orders` are ready for it.
+
+## Assembly contents on the packing list
+
+When an item is an assembly, the 4x6 packing list shows its parts indented under it. The parts come from the packing slip, so Unleashed must print them: in Settings > Doc Designer > Packing Slips, open the template, click PackingSlipLinesGrid, go to the Components tab, tick Visible on ComponentProducts and Publish. Unleashed only prints them once an assembly has been made from the sales order. Any row under an item that has no line number is treated as part of that item.

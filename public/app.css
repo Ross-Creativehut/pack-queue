@@ -54,6 +54,7 @@ table.items th,table.items td{text-align:left;padding:7px 10px;border-bottom:1px
 table.items th{font-size:13px;color:var(--soft);font-weight:700}
 table.items td.q{font-weight:800;text-align:right;width:56px}
 table.items th.q{text-align:right}
+table.items ul.parts{margin:4px 0 0;padding-left:18px;color:var(--soft);font-size:14px}
 .steps{display:grid;gap:12px;margin-top:16px}
 .step{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .step .n{font:800 15px Manrope,system-ui,sans-serif;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;justify-content:center;flex:none}
