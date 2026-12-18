@@ -137,7 +137,9 @@ function packingList(o){
   const rows=(o.lines||[]).map(r=>{
     meas.font=F(800,50);const code=wrap(meas,String(r.code||''),CW).slice(0,2);
     meas.font=F(400,42);const desc=wrap(meas,String(r.desc||''),CW).slice(0,4);
-    return{q:qtyTxt(r.qty),code,desc,h:24+code.length*58+desc.length*50+18};
+    // Assembly contents: each part on its own line, indented under the item.
+    meas.font=F(400,38);const parts=(r.parts||[]).flatMap(t=>wrap(meas,String(t),CW-50).map((s,i)=>(i?'':'• ')+s)).slice(0,16);
+    return{q:qtyTxt(r.qty),code,desc,parts,h:24+code.length*58+desc.length*50+(parts.length?10+parts.length*46:0)+18};
   });
   const total=(o.lines||[]).reduce((n,r)=>n+(+r.qty||0),0);
   const top0=470,top=340,foot=1560;
@@ -163,6 +165,7 @@ function packingList(o){
       x.font=F(800,72);x.fillText(r.q,M,ry+8,QW);
       x.font=F(800,50);for(const t of r.code){x.fillText(t,CX,ry,CW);ry+=58}
       x.font=F(400,42);for(const t of r.desc){x.fillText(t,CX,ry-8,CW);ry+=50}
+      if(r.parts.length){ry+=10;x.font=F(400,38);for(const t of r.parts){x.fillText(t,CX+(t.startsWith('• ')?20:50),ry-8,CW-50);ry+=46}}
       y+=r.h;x.fillRect(M,y-3,W-2*M,3);
     }
     if(!rows.length){x.font=F(400,44);x.fillText('No items were read from the packing slip.',M,y+80,W-2*M)}
@@ -175,6 +178,14 @@ function packingList(o){
 }
 
 /* ---------- order details: product rows, notes, customer reference ---------- */
+/* Text of a row under an item that has no line number, or '' when it is not part of the item
+   (a barcode, the "Received" footer, a page total). */
+function sub(items){
+  const t=items.slice().sort((a,b)=>a.x-b.x).map(i=>i.s).join(' ').replace(/\s+/g,' ').trim()
+    .replace(/^component\s*products?\s*:?\s*/i,'');
+  if(!t||/^[\d\s]{6,}$/.test(t)||/^(received|page \d|total|sub-?total|packed by)/i.test(t))return '';
+  return t;
+}
 function details(items){
   const segs=segmentsOf(items.map(i=>({...i})));
   const out={rows:[],notes:'',ref:''};
@@ -213,7 +224,13 @@ function details(items){
       if(!col)continue;c[col.k]=((c[col.k]||'')+' '+it.s).trim();
     }
     // A line number is short; a long run of digits on its own is a barcode under the table, not a line.
-    if(!c.ln||!/^\d{1,4}$/.test(c.ln)||(!c.code&&!c.desc)){if(out.rows.length)break;else continue}
+    if(!c.ln||!/^\d{1,4}$/.test(c.ln)||(!c.code&&!c.desc)){
+      // A row with no line number right under an item belongs to it: the parts of an assembly
+      // (Unleashed's "Component Products", printed on its own row) or a line note.
+      const prev=out.rows[out.rows.length-1];
+      const t=sub(r.items);
+      if(prev&&t){(prev.parts||(prev.parts=[])).push(t);lastY=r.y;continue}
+      if(out.rows.length)break;else continue}
     const q=parseFloat((c.qty||'').replace(/,/g,''));
     out.rows.push({ln:+c.ln,code:c.code||'',desc:(c.desc||'').replace(/\s+/g,' '),qty:isNaN(q)?null:q});
     lastY=r.y;
